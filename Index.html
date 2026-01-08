@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Snake Game</title>
+  <style>
+    :root{
+      --bg1:#0b1020;
+      --bg2:#0a1b2e;
+      --card:rgba(255,255,255,.08);
+      --border:rgba(255,255,255,.14);
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.68);
+      --snake:#4da3ff;
+      --head:#1f6fff;
+      --food:#ff5a67;
+      --power:#f7c948;
+      --blocked: rgba(255,255,255,.10);
+      --good:#46d39a;
+      --bad:#ff6b6b;
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background:
+        radial-gradient(1000px 700px at 20% 10%, rgba(77,163,255,.25), transparent 55%),
+        radial-gradient(900px 650px at 80% 25%, rgba(247,201,72,.20), transparent 55%),
+        radial-gradient(900px 700px at 50% 90%, rgba(70,211,154,.15), transparent 55%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+      display:grid;
+      place-items:center;
+      padding:18px;
+    }
+
+    .app{ width:min(980px, 100%); display:grid; gap:14px; }
+
+    .topbar{
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+      padding:14px 16px;
+      border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.05));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      flex-wrap:wrap;
+    }
+
+    .brand{ display:flex; gap:12px; align-items:center; min-width:220px; }
+    .logo{
+      width:40px; height:40px; border-radius:12px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.35), transparent 55%),
+        linear-gradient(135deg, rgba(77,163,255,.75), rgba(247,201,72,.55));
+      border:1px solid rgba(255,255,255,.22);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    .brand h1{ margin:0; font-size:16px; letter-spacing:.2px; line-height:1.15; }
+    .brand p{ margin:2px 0 0; font-size:12px; color:var(--muted); }
+
+    .stats{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; }
+    .pill{
+      display:flex; gap:8px; align-items:center;
+      padding:8px 10px; border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.06);
+      font-size:13px; color:var(--muted); user-select:none;
+    }
+    .pill b{ color:var(--text); font-weight:800; letter-spacing:.2px; min-width:18px; text-align:right; }
+    .dot{ width:8px; height:8px; border-radius:50%; background:var(--good);
+      box-shadow:0 0 0 3px rgba(70,211,154,.15);
+    }
+    .dot.paused{ background:var(--power); box-shadow:0 0 0 3px rgba(247,201,72,.18); }
+    .dot.over{ background:var(--bad); box-shadow:0 0 0 3px rgba(255,107,107,.18); }
+
+    .actions{ display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+    button{
+      appearance:none;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      padding:9px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-weight: 700;
+      letter-spacing:.2px;
+      transition: transform .06s ease, background .2s ease, border-color .2s ease;
+      user-select:none;
+    }
+    button:hover{ background: rgba(255,255,255,.11); }
+    button:active{ transform: translateY(1px); }
+    button.primary{
+      background: linear-gradient(135deg, rgba(77,163,255,.85), rgba(77,163,255,.45));
+      border-color: rgba(77,163,255,.55);
+    }
+    button.danger{
+      background: linear-gradient(135deg, rgba(255,90,103,.85), rgba(255,90,103,.40));
+      border-color: rgba(255,90,103,.55);
+    }
+    button.toggle.on{
+      background: linear-gradient(135deg, rgba(70,211,154,.85), rgba(70,211,154,.35));
+      border-color: rgba(70,211,154,.55);
+    }
+
+    .main{ display:grid; grid-template-columns: 1fr 300px; gap:14px; align-items:start; }
+    .boardCard{
+      position:relative;
+      border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.045));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .gridWrap{ display:grid; place-items:center; }
+    .grid{
+      width:min(520px, 92vw);
+      aspect-ratio: 1 / 1;
+      display:grid;
+      grid-template-columns: repeat(20, 1fr);
+      grid-template-rows: repeat(20, 1fr);
+      border-radius: 18px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.16);
+      background:
+        radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 55%),
+        rgba(0,0,0,.18);
+    }
+
+    .cell{
+      border: 1px solid rgba(255,255,255,.035);
+      background: rgba(255,255,255,.02);
+    }
+    .blocked{
+      background: var(--blocked);
+      border-color: rgba(255,255,255,.03);
+    }
+    .snake{ background: color-mix(in oklab, var(--snake) 78%, white 22%); }
+    .head{
+      background: color-mix(in oklab, var(--head) 85%, white 15%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+    }
+    .food{ background: var(--food); }
+    .power{ background: var(--power); box-shadow: inset 0 0 0 2px rgba(0,0,0,.12); }
+
+    .hintRow{
+      margin-top:12px;
+      display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    }
+    .msg{ color: var(--muted); font-size: 13px; min-height: 1.1em; }
+
+    .legend{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:flex-end; color: var(--muted); font-size: 12px; }
+    .chip{ display:flex; gap:8px; align-items:center; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); }
+    .swatch{ width:10px; height:10px; border-radius: 3px; }
+
+    .side{
+      border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.045));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:14px;
+      backdrop-filter: blur(10px);
+      display:grid;
+      gap:12px;
+    }
+    .panelTitle{ font-weight: 900; letter-spacing:.2px; font-size: 14px; margin:0; }
+    .panelText{ margin:0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+    .kbd{
+      display:inline-grid; place-items:center;
+      min-width: 26px; padding: 2px 7px;
+      border-radius: 8px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      font-weight: 900;
+      font-size: 12px;
+    }
+
+    .mobilePad{ display:none; gap:8px; justify-content:center; align-items:center; padding-top: 6px; }
+    .dpad{ display:grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); gap:8px; justify-content:center; }
+    .dpad button{ padding:0; width:54px; height:54px; border-radius: 16px; font-size: 18px; font-weight: 900; }
+    .dpad .spacer{ visibility:hidden; }
+
+    .overlay{
+      position:absolute; inset:0;
+      display:grid; place-items:center; padding: 18px;
+      border-radius: var(--radius);
+      background: radial-gradient(circle at 50% 30%, rgba(0,0,0,.20), rgba(0,0,0,.55));
+    }
+    .modal{
+      width:min(520px, 95%);
+      border-radius: 18px;
+      border:1px solid rgba(255,255,255,.18);
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.06));
+      box-shadow: var(--shadow);
+      padding:16px;
+      backdrop-filter: blur(12px);
+      text-align:center;
+    }
+    .modal h2{ margin: 4px 0 8px; font-size: 20px; letter-spacing:.2px; }
+    .modal p{ margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .modal .row{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    .tiny{ font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+    @media (max-width: 920px){ .main{ grid-template-columns: 1fr; } }
+    @media (max-width: 680px){ .mobilePad{ display:grid; } .grid{ width: min(520px, 95vw); } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Snake</h1>
+          <p>Multi-food + shrinking arena</p>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="pill"><span class="dot" id="statusDot"></span> <span id="statusText">Ready</span></div>
+        <div class="pill">Score <b id="score">0</b></div>
+        <div class="pill">Best <b id="best">0</b></div>
+        <div class="pill">Speed <b id="speed">6</b></div>
+        <div class="pill">Mode <b id="mode">Walls</b></div>
+        <div class="pill">Combo <b id="combo">0</b></div>
+        <div class="pill">Arena <b id="arena">0</b></div>
+      </div>
+
+      <div class="actions">
+        <button class="toggle" id="toggleWrap" title="Toggle wrap-around">Wrap: Off</button>
+        <button id="pauseBtn" title="Pause/Resume (Space)">Pause</button>
+        <button class="primary" id="startBtn" title="Start (Enter)">Start</button>
+        <button class="danger" id="resetBtn" title="Restart (R)">Restart</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="boardCard">
+        <div class="gridWrap">
+          <div class="grid" id="grid" aria-label="Snake board"></div>
+        </div>
+
+        <div class="hintRow">
+          <div class="msg" id="msg">Press <span class="kbd">Start</span>. Use <span class="kbd">↑</span><span class="kbd">↓</span><span class="kbd">←</span><span class="kbd">→</span> or <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span>.</div>
+          <div class="legend">
+            <div class="chip"><span class="swatch" style="background:var(--food)"></span> Apple +1</div>
+            <div class="chip"><span class="swatch" style="background:var(--power)"></span> Power +3</div>
+            <div class="chip"><span class="swatch" style="background:var(--blocked)"></span> Shrinking wall</div>
+          </div>
+        </div>
+
+        <div class="mobilePad">
+          <div class="dpad">
+            <button class="spacer" tabindex="-1"> </button>
+            <button id="btnUp" aria-label="Up">↑</button>
+            <button class="spacer" tabindex="-1"> </button>
+            <button id="btnLeft" aria-label="Left">←</button>
+            <button id="btnDown" aria-label="Down">↓</button>
+            <button id="btnRight" aria-label="Right">→</button>
+            <button class="spacer" tabindex="-1"> </button>
+            <button id="btnPause" aria-label="Pause/Resume">⏯</button>
+            <button class="spacer" tabindex="-1"> </button>
+          </div>
+        </div>
+
+        <div class="overlay" id="overlay">
+          <div class="modal">
+            <h2 id="overlayTitle">Snake</h2>
+            <p id="overlayText">
+              More food spawns at once, and the arena shrinks over time. Try Wrap mode for practice.
+            </p>
+            <div class="row">
+              <button class="primary" id="overlayStart">Start</button>
+              <button id="overlayToggleWrap">Wrap: Off</button>
+            </div>
+            <div class="tiny">
+              Keyboard: <span class="kbd">Enter</span> start · <span class="kbd">Space</span> pause · <span class="kbd">R</span> restart
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h3 class="panelTitle">New challenge</h3>
+        <p class="panelText">
+          The <b>arena shrinks</b> every few seconds. The gray ring becomes blocked. Don’t touch it!
+        </p>
+
+        <h3 class="panelTitle">Multi-food</h3>
+        <p class="panelText">
+          There are multiple foods at once. Eat any of them. Power pellets are rare and slow time for 3 seconds.
+        </p>
+
+        <h3 class="panelTitle">Tuning knobs</h3>
+        <p class="panelText">
+          You can adjust how many foods spawn and how fast the arena shrinks inside the code (look for FOOD_COUNT and SHRINK_EVERY_MS).
+        </p>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // ---------- DOM ----------
+    const gridEl = document.getElementById("grid");
+    const msgEl = document.getElementById("msg");
+
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const speedEl = document.getElementById("speed");
+    const modeEl = document.getElementById("mode");
+    const comboEl = document.getElementById("combo");
+    const arenaEl = document.getElementById("arena");
+
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+
+    const toggleWrapBtn = document.getElementById("toggleWrap");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const overlayStart = document.getElementById("overlayStart");
+    const overlayToggleWrap = document.getElementById("overlayToggleWrap");
+
+    const btnUp = document.getElementById("btnUp");
+    const btnDown = document.getElementById("btnDown");
+    const btnLeft = document.getElementById("btnLeft");
+    const btnRight = document.getElementById("btnRight");
+    const btnPause = document.getElementById("btnPause");
+
+    // ---------- Constants ----------
+    const SIZE = 20;
+    const CELL_COUNT = SIZE * SIZE;
+
+    // NEW: multi-food + shrinking arena tuning
+    const FOOD_COUNT = 3;             // how many food items exist at once
+    const SHRINK_EVERY_MS = 15000;    // shrink step interval (15 seconds)
+    const MAX_SHRINK = 6;             // how far it can shrink (0..6 gives at least 8x8 playable)
+
+    // Build grid once
+    const cells = [];
+    for (let i = 0; i < CELL_COUNT; i++) {
+      const d = document.createElement("div");
+      d.className = "cell";
+      gridEl.appendChild(d);
+      cells.push(d);
+    }
+
+    // ---------- State ----------
+    let best = Number(localStorage.getItem("snakeBest") || 0);
+    bestEl.textContent = String(best);
+
+    let wrapMode = false;
+
+    let timerId = null;
+    let slowTimer = null;
+    let shrinkTimer = null;
+
+    let baseSpeed = 6;
+    let currentSpeed = baseSpeed;
+
+    let isPaused = false;
+    let isRunning = false;
+
+    let snake = [210, 211, 212];
+    let direction = 1;
+    let nextDirection = 1;
+
+    let score = 0;
+    let grow = 0;
+
+    let lastAppleTime = 0;
+    let comboCount = 0;
+
+    // NEW: multiple foods
+    // each item: { index:number, type:"apple"|"power" }
+    let foods = [];
+
+    // NEW: shrinking arena
+    // shrink = 0 means full board, shrink = 1 means one ring blocked, etc.
+    let shrink = 0;
+
+    // ---------- Helpers ----------
+    function setMessage(t){ msgEl.textContent = t; }
+
+    function setStatus(kind, text){
+      statusText.textContent = text;
+      statusDot.classList.remove("paused","over");
+      if (kind === "paused") statusDot.classList.add("paused");
+      if (kind === "over") statusDot.classList.add("over");
+    }
+
+    function setUI(){
+      scoreEl.textContent = String(score);
+      bestEl.textContent = String(best);
+      speedEl.textContent = String(currentSpeed);
+      comboEl.textContent = String(comboCount);
+      modeEl.textContent = wrapMode ? "Wrap" : "Walls";
+      toggleWrapBtn.textContent = wrapMode ? "Wrap: On" : "Wrap: Off";
+      toggleWrapBtn.classList.toggle("on", wrapMode);
+      overlayToggleWrap.textContent = wrapMode ? "Wrap: On" : "Wrap: Off";
+      arenaEl.textContent = String(shrink);
+    }
+
+    function indexToRowCol(idx){
+      return { r: Math.floor(idx / SIZE), c: idx % SIZE };
+    }
+
+    function inBlockedArea(idx){
+      const { r, c } = indexToRowCol(idx);
+      // blocked if outside the current playable square
+      // playable rows/cols are [shrink .. SIZE-1-shrink]
+      return (r < shrink || r > SIZE - 1 - shrink || c < shrink || c > SIZE - 1 - shrink);
+    }
+
+    function clearBoard(){
+      for (const cell of cells) cell.className = "cell";
+    }
+
+    function draw(){
+      clearBoard();
+
+      // draw blocked ring (shrinking arena)
+      if (shrink > 0){
+        for (let i = 0; i < CELL_COUNT; i++){
+          if (inBlockedArea(i)) cells[i].classList.add("blocked");
+        }
+      }
+
+      // draw foods
+      for (const f of foods){
+        if (f.type === "power") cells[f.index].classList.add("power");
+        else cells[f.index].classList.add("food");
+      }
+
+      // draw snake
+      for (let i = 0; i < snake.length; i++){
+        const idx = snake[i];
+        cells[idx].classList.add("snake");
+        if (i === snake.length - 1) cells[idx].classList.add("head");
+      }
+    }
+
+    function stopLoop(){
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+    }
+
+    function startLoop(){
+      stopLoop();
+      timerId = setInterval(tick, 1000 / currentSpeed);
+    }
+
+    function setSpeed(movesPerSecond){
+      currentSpeed = movesPerSecond;
+      setUI();
+      if (isRunning && !isPaused) startLoop();
+    }
+
+    function applySlowMotion(ms){
+      setSpeed(4);
+      if (slowTimer) clearTimeout(slowTimer);
+      slowTimer = setTimeout(() => {
+        slowTimer = null;
+        setSpeed(baseSpeed);
+      }, ms);
+    }
+
+    function randomFoodType(){
+      return (Math.random() < 0.15) ? "power" : "apple";
+    }
+
+    function occupied(idx){
+      if (snake.includes(idx)) return true;
+      if (foods.some(f => f.index === idx)) return true;
+      if (inBlockedArea(idx)) return true;
+      return false;
+    }
+
+    function spawnOneFood(){
+      let idx;
+      let tries = 0;
+      do{
+        idx = Math.floor(Math.random() * CELL_COUNT);
+        tries++;
+        if (tries > 500) return; // very full board safety
+      } while (occupied(idx));
+      foods.push({ index: idx, type: randomFoodType() });
+    }
+
+    function ensureFoods(){
+      while (foods.length < FOOD_COUNT){
+        spawnOneFood();
+      }
+    }
+
+    function eatApple(){
+      const now = Date.now();
+      if (lastAppleTime && (now - lastAppleTime <= 2000)) {
+        comboCount += 1;
+        score += comboCount; // bonus: +1, +2, +3...
+      } else {
+        comboCount = 0;
+      }
+      lastAppleTime = now;
+
+      score += 1;
+      grow += 1;
+    }
+
+    function eatPower(){
+      score += 3;
+      grow += 2;
+      comboCount = 0;
+      lastAppleTime = 0;
+      applySlowMotion(3000);
+      setMessage("Power pellet! Slow motion ✨");
+    }
+
+    function computeNewHead(){
+      direction = nextDirection;
+      const head = snake[snake.length - 1];
+      const { r, c } = indexToRowCol(head);
+
+      let newHead = head;
+      if (direction === 1) newHead = head + 1;
+      if (direction === -1) newHead = head - 1;
+      if (direction === SIZE) newHead = head + SIZE;
+      if (direction === -SIZE) newHead = head - SIZE;
+
+      // walls vs wrap (still applies), BUT shrinking arena also blocks space.
+      if (!wrapMode){
+        if (direction === 1 && c === SIZE - 1) return null;
+        if (direction === -1 && c === 0) return null;
+        if (direction === SIZE && r === SIZE - 1) return null;
+        if (direction === -SIZE && r === 0) return null;
+      } else {
+        if (direction === 1 && c === SIZE - 1) newHead = head - (SIZE - 1);
+        if (direction === -1 && c === 0) newHead = head + (SIZE - 1);
+        if (direction === SIZE && r === SIZE - 1) newHead = head - (SIZE * (SIZE - 1));
+        if (direction === -SIZE && r === 0) newHead = head + (SIZE * (SIZE - 1));
+      }
+
+      return newHead;
+    }
+
+    function gameOver(){
+      isRunning = false;
+      isPaused = false;
+      stopLoop();
+      if (shrinkTimer) { clearInterval(shrinkTimer); shrinkTimer = null; }
+      if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+
+      if (score > best) {
+        best = score;
+        localStorage.setItem("snakeBest", String(best));
+      }
+
+      setUI();
+      setStatus("over", "Game Over");
+      overlayTitle.textContent = "Game Over";
+      overlayText.textContent = `Final score: ${score}. Press Start to play again.`;
+      overlay.style.display = "grid";
+      setMessage("Game Over. Press Restart or Start again.");
+    }
+
+    function shrinkArenaStep(){
+      if (!isRunning || isPaused) return;
+      if (wrapMode) {
+        // wrap + shrinking walls can feel unfair; you can remove this check if you want it anyway
+        return;
+      }
+      if (shrink >= MAX_SHRINK) return;
+
+      shrink += 1;
+      setUI();
+      setMessage("The arena shrank!");
+
+      // If any snake segment is now in blocked area -> game over
+      for (const idx of snake){
+        if (inBlockedArea(idx)) return gameOver();
+      }
+
+      // If any food is now blocked, remove it and respawn
+      foods = foods.filter(f => !inBlockedArea(f.index));
+      ensureFoods();
+      draw();
+    }
+
+    function tick(){
+      if (!isRunning || isPaused) return;
+
+      const newHead = computeNewHead();
+      if (newHead === null) return gameOver();
+
+      // NEW: shrinking arena blocks movement
+      if (inBlockedArea(newHead)) return gameOver();
+
+      const tail = snake[0];
+      const willEat = foods.some(f => f.index === newHead);
+
+      const collidesSelf = snake.includes(newHead) && !(newHead === tail && !willEat && grow === 0);
+      if (collidesSelf) return gameOver();
+
+      snake.push(newHead);
+
+      if (willEat){
+        const eaten = foods.find(f => f.index === newHead);
+        foods = foods.filter(f => f.index !== newHead);
+
+        if (eaten.type === "power") eatPower();
+        else eatApple();
+
+        // gentle speed increase
+        if (score > 0 && score % 6 === 0 && baseSpeed < 15){
+          baseSpeed += 1;
+          if (!slowTimer) setSpeed(baseSpeed);
+          setMessage("Speed up!");
+        }
+
+        ensureFoods();
+      }
+
+      if (grow > 0) grow -= 1;
+      else snake.shift();
+
+      setUI();
+      draw();
+    }
+
+    function trySetDirection(newDir){
+      if (newDir === -direction) return;
+      nextDirection = newDir;
+    }
+
+    function pauseToggle(){
+      if (!isRunning) return;
+      isPaused = !isPaused;
+
+      if (isPaused){
+        stopLoop();
+        setStatus("paused","Paused");
+        setMessage("Paused. Press Space or Pause to resume.");
+        pauseBtn.textContent = "Resume";
+      } else {
+        setStatus("ok","Playing");
+        setMessage("Go!");
+        pauseBtn.textContent = "Pause";
+        startLoop();
+      }
+    }
+
+    function hardReset(showOverlay = true){
+      stopLoop();
+      if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+      if (shrinkTimer) { clearInterval(shrinkTimer); shrinkTimer = null; }
+
+      snake = [210, 211, 212];
+      direction = 1;
+      nextDirection = 1;
+
+      score = 0;
+      grow = 0;
+      comboCount = 0;
+      lastAppleTime = 0;
+
+      baseSpeed = 6;
+      currentSpeed = baseSpeed;
+
+      shrink = 0;         // reset arena
+      foods = [];          // reset foods
+      ensureFoods();
+
+      isPaused = false;
+      isRunning = false;
+
+      pauseBtn.textContent = "Pause";
+      setStatus("ok","Ready");
+      setMessage("Press Start. Use arrow keys/WASD. (Tap controls on mobile.)");
+      setUI();
+      draw();
+
+      if (showOverlay){
+        overlayTitle.textContent = "Snake";
+        overlayText.textContent =
+          "Multi-food is on, and the arena shrinks over time. Wrap mode disables shrinking by default (so it feels fair).";
+        overlay.style.display = "grid";
+      } else {
+        overlay.style.display = "none";
+      }
+    }
+
+    function startGame(){
+      hardReset(false);
+      overlay.style.display = "none";
+      isRunning = true;
+      isPaused = false;
+      setStatus("ok","Playing");
+      setMessage("Go!");
+      setUI();
+      startLoop();
+
+      // start shrink timer
+      shrinkTimer = setInterval(shrinkArenaStep, SHRINK_EVERY_MS);
+    }
+
+    function toggleWrap(){
+      wrapMode = !wrapMode;
+      setUI();
+      setMessage(wrapMode ? "Wrap-around ON (shrinking paused)." : "Walls ON (shrinking active).");
+    }
+
+    // ---------- Events ----------
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+
+      if (k === "arrowup" || k === "w")    trySetDirection(-SIZE);
+      if (k === "arrowdown" || k === "s")  trySetDirection(SIZE);
+      if (k === "arrowleft" || k === "a")  trySetDirection(-1);
+      if (k === "arrowright" || k === "d") trySetDirection(1);
+
+      if (k === " "){
+        e.preventDefault();
+        pauseToggle();
+      }
+      if (k === "enter"){
+        if (!isRunning) startGame();
+      }
+      if (k === "r"){
+        hardReset(true);
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+    resetBtn.addEventListener("click", () => hardReset(true));
+    pauseBtn.addEventListener("click", pauseToggle);
+    toggleWrapBtn.addEventListener("click", toggleWrap);
+
+    overlayStart.addEventListener("click", startGame);
+    overlayToggleWrap.addEventListener("click", toggleWrap);
+
+    function bindTouch(btn, dir){
+      btn.addEventListener("click", () => trySetDirection(dir));
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); trySetDirection(dir); }, {passive:false});
+    }
+    bindTouch(btnUp, -SIZE);
+    bindTouch(btnDown, SIZE);
+    bindTouch(btnLeft, -1);
+    bindTouch(btnRight, 1);
+    btnPause.addEventListener("click", pauseToggle);
+    btnPause.addEventListener("touchstart", (e)=>{ e.preventDefault(); pauseToggle(); }, {passive:false});
+
+    // Init
+    setUI();
+    hardReset(true);
+  </script>
+</body>
+</html>
